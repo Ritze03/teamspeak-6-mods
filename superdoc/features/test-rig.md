@@ -203,3 +203,4 @@ e.g. `talkerC 9233 RigTalkerC ts6rig_talk3.monitor ts6rig_deaf`); `EXPECT` follo
   the server's client list under the URL's nickname). `rig up` therefore kicks every client whose nickname is not
   `RigListener`/`RigTalkerA`/`RigTalkerB` (`rig:kick_strays`) and logs it; if that happens, close the stale connection tab
   in the normal client.
+- **A talker with `outputMuted:true` transmits nothing** (observed on `6.0.0-beta5.1` and `beta5.2`: capture meter live, server `client_idle_time` growing, no `flagTalking`, silent recording). `rig up` sets the talkers' app-level `outputMuted:true` (`rig:rig_mute`), so `rig check` fails; a manual `SetClientSelfProperties({inputMuted:false, outputMuted:false})` on each talker (plus `vad` false again) fixes it. Their playback still goes to the `ts6rig_deaf` null sink, so nothing reaches the speakers. `rig_mute` has not been changed yet.
