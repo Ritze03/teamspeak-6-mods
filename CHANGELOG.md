@@ -7,6 +7,11 @@ All notable user-facing changes, newest first. Categories:
 **Removed** (things taken out),
 **Info** (notes worth knowing).
 
+## 2026-12-05
+
+### Info
+- **TeamSpeak 6.0.0-beta5.2**: The mods were tested with the newest client and work with it.
+
 ## 2026-11-11
 
 ### Added
