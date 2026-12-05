@@ -58,6 +58,13 @@ non-images, images at or under the limit.
   best fit; if even 0.40 is too big, shrink the resolution by 15 % and repeat. Quality is capped at 0.98 (above it the size explodes for no
   visible gain). Alpha is probed on the downscaled canvas.
 
+### Page CSP (beta5.2+)
+
+From `6.0.0-beta5.2` the client page carries a CSP meta tag whose `connect-src` lacks `data:` and `blob:`: `fetch(dataUrl)` throws
+"Failed to fetch". The test seam (`x-files.js:readData`) therefore decodes `data:` URLs with `atob` into a `Blob`. The mod puts `data:` URLs of
+compressed images into stock `previewItems` (the stock drop route does the same); real compression and upload were confirmed to still work
+on beta5.2, so stock code does not fetch them in a blocked way. **Why:** `fetch` was the obvious decode, and it only broke on beta5.2.
+
 ### Reading picker paths (injector binding `ts6modReadImage`)
 
 The page cannot read a path: `fetch`/XHR of `file://` fail, and the client's `readFileContent` rejects every path with `ParameterInvalid`

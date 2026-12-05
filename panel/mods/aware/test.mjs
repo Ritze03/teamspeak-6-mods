@@ -1,6 +1,8 @@
 // aware mod test. Needs the shared local test server. The join/leave feed part needs a SECOND plain client on CDP port
 // $AWARE_P2_CDP (default 9263), already running (it is connected and disconnected by this test); without it that part is skipped.
-// Channels "aware-a"/"aware-b" are created through serverquery (creds file $AWARE_QUERY_CREDS, default $HOME/tmp/ts6-modsrv/creds.env)
+// Channels "aware-a"/"aware-b" are created through serverquery (creds file $AWARE_QUERY_CREDS, default the rig's
+// $RIG_DIR/creds.env = $HOME/tmp/ts6-rig/creds.env, which also names the query and voice port; fallback ports 10112/9990, override
+// $AWARE_QUERY_PORT / $AWARE_VOICE_PORT)
 // when missing. The feed part (second client, serverquery) runs ONLY on the local test server (ctx.onTestServer()); a second client that
 // was connected before is connected again afterwards (same nickname), so later tests still find it. Elsewhere the test is read-only:
 // the talk circles and the idle probe send requestConnectionInfo (a read-only query the client also sends for its own client-info view).
@@ -13,10 +15,15 @@ import { readFileSync } from 'node:fs';
 const requests = ctx => ctx.eval('__ts6modBoot.aware.stats.requests');
 const entries = ctx => ctx.eval('window.__awProbe.entries()');
 
+const credsFile = process.env.AWARE_QUERY_CREDS || `${process.env.RIG_DIR || process.env.HOME + '/tmp/ts6-rig'}/creds.env`;
+const readCreds = () => Object.fromEntries(readFileSync(credsFile, 'utf8').split('\n').filter(Boolean).map(l => l.split(/=(.*)/s).slice(0, 2)));
+const queryPort = () => +(process.env.AWARE_QUERY_PORT || (readCreds().QUERY || '').split(':')[1] || 10112);
+const voicePort = () => +(process.env.AWARE_VOICE_PORT || readCreds().VOICE_PORT || 9990);
+
 function query(cmds) {   // raw serverquery, one connection, resolves with the whole reply text
-  const env = Object.fromEntries(readFileSync(process.env.AWARE_QUERY_CREDS || `${process.env.HOME}/tmp/ts6-modsrv/creds.env`, 'utf8').split('\n').filter(Boolean).map(l => l.split(/=(.*)/s).slice(0, 2)));
+  const env = readCreds();
   return new Promise((res, rej) => {
-    const s = createConnection(10112, '127.0.0.1'); let buf = '';
+    const s = createConnection(queryPort(), '127.0.0.1'); let buf = '';
     s.on('data', d => { buf += d; }); s.on('error', rej);
     s.on('connect', () => { const lines = [`login serveradmin ${env.SERVERADMIN_PASSWORD}`, 'use 1', ...cmds, 'quit']; let i = 0; const t = setInterval(() => { if (i < lines.length) s.write(lines[i++] + '\n'); else clearInterval(t); }, 150); });
     s.on('close', () => res(buf));
@@ -93,7 +100,7 @@ export default async function (ctx) {
       if (was) { p2Restore = was.nick; await p2e("window.__awareP2.disconnect()"); await ctx.sleep(5000); }
       const nick = 'AwT' + Math.floor(Math.random() * 1e4);
       const n0 = (await entries(ctx)).length;
-      await p2e(`window.__awareP2.connect(${JSON.stringify(nick)}, 9990)`);
+      await p2e(`window.__awareP2.connect(${JSON.stringify(nick)}, ${voicePort()})`);
       const t0 = Date.now(); let st = null;
       while (Date.now() - t0 < 20000 && !(st = await p2e('window.__awareP2.status()'))) await ctx.sleep(500);
       ctx.assert(st, 'second client connected');
@@ -161,7 +168,7 @@ export default async function (ctx) {
       try { await p2e('window.__awareP2 && window.__awareP2.disconnect()'); } catch (e) { /* gone */ }
       if (p2Restore) {   // the second client was connected before this test: connect it again for the tests that follow
         try {
-          await ctx.sleep(2500); await p2e(`window.__awareP2.connect(${JSON.stringify(p2Restore)}, 9990)`);
+          await ctx.sleep(2500); await p2e(`window.__awareP2.connect(${JSON.stringify(p2Restore)}, ${voicePort()})`);
           for (let i = 0; i < 40 && !(await p2e('window.__awareP2.status()')); i++) await ctx.sleep(500);
           await p2e('window.__awareP2.quiet()');
         } catch (e) { ctx.log('could not reconnect the second client: ' + e.message); }

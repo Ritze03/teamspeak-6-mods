@@ -62,7 +62,7 @@ between launcher, module and injector via `TS6MOD_PORT`.
   need `GLIBC_2.38` for `__isoc23_*` and `GLIBC_2.43` for `sqrtf`/`log10f`). The Flatpak runtime's glibc must be at least as new;
   check with `objdump -T build/libts6mod.so | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1`. If it is too new, the dynamic loader
   prints a preload error and the client starts unmodded (no control port); build on an older host/container to fix.
-- The per-speaker hook matches an exact byte signature of build `6.0.0-beta5.1` and turns itself off on any other build (whole-stream
+- The per-speaker hook matches an exact byte signature (verified on `6.0.0-beta5.1` and `6.0.0-beta5.2`) and turns itself off on any build where it does not match (whole-stream
   mode still works). The Flatpak ships whatever build Flathub has at that time.
 - `StartupWMClass=TeamSpeak` in the desktop entry is unchanged and may not match the Flatpak window class; only task-bar grouping is
   affected.

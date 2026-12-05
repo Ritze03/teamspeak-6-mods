@@ -182,7 +182,10 @@
 
   /* ---------- test seam (used by panel/mods/files/test.mjs; lint forbids TS names there) ---------- */
   const readData = async url => {
-    const b = await (await fetch(url)).blob(), o = { bytes: b.size, mime: b.type };
+    // no fetch(): the client page's CSP (beta5.2+) blocks fetch of data:/blob: URLs
+    const m = /^data:([^;,]*)(;base64)?,(.*)$/s.exec(url), raw = m[2] ? atob(m[3]) : decodeURIComponent(m[3]), u = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
+    const b = new Blob([u], { type: m[1] }), o = { bytes: b.size, mime: b.type };
     if (!/^image\//.test(b.type)) return o;
     let bmp; try { bmp = await createImageBitmap(b); } catch (e) { return o; }
     o.w = bmp.width; o.h = bmp.height;

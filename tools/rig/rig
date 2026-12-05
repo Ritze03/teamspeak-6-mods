@@ -59,7 +59,7 @@ srv_up() {
   pw=$(sed -n 's/.*password= "\(.*\)".*/\1/p' "$RIG/server/out.log" | head -1)
   key=$(sed -n 's/.*apikey= "\(.*\)".*/\1/p' "$RIG/server/out.log" | head -1)
   tok=$(sed -n 's/^ *token=\(.*\)$/\1/p' "$RIG/server/out.log" | head -1)
-  printf 'SERVERADMIN_PASSWORD=%s\nAPIKEY=%s\nTOKEN=%s\nQUERY=127.0.0.1:%s\n' "$pw" "$key" "$tok" $QUERY_PORT > "$RIG/creds.env"
+  printf 'SERVERADMIN_PASSWORD=%s\nAPIKEY=%s\nTOKEN=%s\nQUERY=127.0.0.1:%s\nVOICE_PORT=%s\n' "$pw" "$key" "$tok" $QUERY_PORT $VOICE_PORT > "$RIG/creds.env"
   wait_for 30 "server voice port" srv_listening
   pgrep -f "$SRV_DIR/ts3server" | head -1 > "$RUN/server.pid"
 }
@@ -86,7 +86,7 @@ client_up() { # client_up name port nick mic sink
   cdp_up "$port" && { log "$name already running"; return 0; }
   if [ "$name" = listener ]; then
     [ -f "$REPO/native/libts6mod.so" ] || make -C "$REPO/native" >/dev/null || die "native module build failed"
-    extra=(LD_PRELOAD="$REPO/native/libts6mod.so" TS6MOD_PORT=$MOD_PORT)
+    extra=(LD_PRELOAD="$REPO/native/libts6mod.so" TS6MOD_PORT=$MOD_PORT TS6MOD_EXE="$(readlink -f "$TS_BIN")")   # the module only acts in the main process, matched by exe path (default /opt/teamspeak/TeamSpeak)
   fi
   # Fresh profile every start: a reused profile comes back with a "Confirm your Account" login wall that blocks connecting.
   [ -n "${RIG_KEEP_PROFILES:-}" ] || rm -rf "$RIG/profiles/$name"

@@ -171,6 +171,12 @@ Why lazy resolution instead of load order: all mods are loaded first, then the s
 order, so a consumer can easily be enabled before its provider; queueing/waiting makes the order irrelevant.
 Samples: `panel/examples/ext-provider/` and `panel/examples/ext-consumer/`, with tests that run both orders.
 
+## Page constraints (CSP)
+
+From client `6.0.0-beta5.2` `client_ui/index.html` has a CSP meta tag: `connect-src` lacks `data:`/`blob:` (so `fetch(dataUrl)` and
+`fetch(blobUrl)` fail with "Failed to fetch"; decode with `atob`/`Blob` instead), and `Worker` and `eval`-style code fall under
+`script-src 'self'`. Mods and tests must not rely on them. **Why:** found by the beta5.2 compatibility check (the Files test seam broke).
+
 ## Persistence
 
 One JSON blob under the bridge key `mods`: `{"enabled": {"<id>": true}, "settings": {"<id>": {...}}}`, written with

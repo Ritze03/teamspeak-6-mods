@@ -108,7 +108,7 @@ Automatic: `node tools/test/run-all.mjs --cdp-port <cdp> --control-port <ctl> --
 for the second-client part, a second plain client on CDP `$AWARE_P2_CDP` (default 9263) that is running (connected or not; the
 test connects/disconnects it, connects it muted and switches its microphone and speakers off: test clients never use real audio);
 without it that part is skipped with a log line. Missing channels `aware-a`/`aware-b` are created with serverquery
-(`$AWARE_QUERY_CREDS`, default `$HOME/tmp/ts6-modsrv/creds.env`). Steps: mod off leaves no DOM; mod on with talk circles and idle
+(`$AWARE_QUERY_CREDS`, default the rig's `$HOME/tmp/ts6-rig/creds.env`, which also gives the query and voice port the test uses; fallbacks 10112/9990, overrides `$AWARE_QUERY_PORT`/`$AWARE_VOICE_PORT`; so `tools/rig/rig up` is the server, no second one). Steps: mod off leaves no DOM; mod on with talk circles and idle
 probe off issues 0 requests over 3.5 s; talk circles on (any server, passive): at most 22 requests in 3.6 s (cap 5/s),
 marks only on other channels' rows without stock talk status, no badge on channel rows, none left and requests stop when switched
 off; idle probe on: 2-22 requests in 3.6 s, labels appear, none with all channels collapsed (test hook `setCollapsed`), none after

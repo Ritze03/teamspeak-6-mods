@@ -90,7 +90,10 @@ node tools/rig/js.mjs <cdp-port> '<expr>' | @file.js    # evaluate JS in that cl
 
 All long-running processes are started with `ccorral -- ...`. PIDs of the clients and server are written to
 `$HOME/tmp/ts6-rig/run/*.pid`; `down` also kills by CDP port / profile path, so a stale pid file cannot leave anything behind.
-Server credentials (serveradmin password, API key, privilege token) land in `$HOME/tmp/ts6-rig/creds.env`.
+Server credentials (serveradmin password, API key, privilege token, query and voice port) land in `$HOME/tmp/ts6-rig/creds.env`;
+the aware test reads them (and the ports) from there, so it runs against the rig server (ts3server refuses a second instance).
+The listener gets `TS6MOD_EXE` (the resolved `TS6MOD_TS_BIN`, like `launcher/ts6-mod`): the module acts only in the process whose
+exe matches it and defaults to `/opt/teamspeak/TeamSpeak`, so without it a client outside `/opt` loads the library but never starts the control API.
 
 ## Ports and names
 

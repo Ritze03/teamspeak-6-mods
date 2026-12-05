@@ -57,6 +57,7 @@ The 17-byte prologue alone is *not* unique (98 hits in `6.0.0-beta5.1`); the lon
 **exactly once** (file offset `0x4554f10`, runtime VA printed in `/status.per_speaker.hook_addr`).
 Install refuses unless the match count is exactly 1. `native/test/sigscan.sh` performs the same
 on-disk check (`${TS6MOD_TS_BIN:-/opt/teamspeak/TeamSpeak}`) and exits 0 iff one match.
+The signature also matches exactly once in `6.0.0-beta5.2` (file offset `0x44e8000`); `CID_OFFSET` is not yet re-verified there.
 
 **Why a signature, not an offset.** The client is updated often (the binary was rebuilt the day of
 this work; the previous worker's recorded offsets had already drifted). An address is dead on the next
