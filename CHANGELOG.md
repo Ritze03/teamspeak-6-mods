@@ -7,6 +7,12 @@ All notable user-facing changes, newest first. Categories:
 **Removed** (things taken out),
 **Info** (notes worth knowing).
 
+## 2026-12-10
+
+### Added
+- **Copy images**: right-click an image in a chat and the Copy entry now works; it copies
+  the picture itself so you can paste it into other programs.
+
 ## 2026-12-09
 
 ### Added

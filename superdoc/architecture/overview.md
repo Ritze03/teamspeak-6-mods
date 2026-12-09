@@ -59,7 +59,7 @@ Dev loop: `tools/cdp/mods-reload.mjs` swaps the panel code into the running clie
 | `tools/test/run-all.mjs`, `core-tests.mjs` | all checks against a running modded client (lint, anchors, sigscan, mod tests, core/slot tests, vanilla) |
 | `tools/rig/` | local audio test rig (null sinks, test WAVs, headless Sway for test windows) ([features/test-rig.md](../features/test-rig.md)) |
 | `panel/core/` | framework: `anchors.js`, `core.js`, `slots.js`, `page.js` (Mods page), `core.css`, extension files `x-<mod>.js` |
-| `panel/mods/<name>/` | one mod each: `index.js`, optional `style.css`, `test.mjs` (`audio aware chat dashboard files layout net power theme`) |
+| `panel/mods/<name>/` | one mod each: `index.js`, optional `style.css`, `test.mjs` (`audio aware chat copyimage dashboard files layout net power theme`) |
 | `panel/examples/ext-provider`, `ext-consumer` | sample plugins, injected only with `TS6MOD_EXAMPLES=1` / `--examples` |
 
 ## Docs
@@ -70,7 +70,7 @@ Dev loop: `tools/cdp/mods-reload.mjs` swaps the panel code into the running clie
   [features/test-rig.md](../features/test-rig.md).
 - Mods: [net](../features/mod-net.md), [power](../features/mod-power.md), [aware](../features/mod-aware.md),
   [layout](../features/mod-layout.md), [theme](../features/mod-theme.md), [chat](../features/mod-chat.md),
-  [files](../features/mod-files.md).
+  [files](../features/mod-files.md), [copyimage](../features/mod-copyimage.md).
 - Client research: [features/ts6-modding-surface.md](../features/ts6-modding-surface.md) (internals reachable from outside),
   [features/ts6-ui-extension-points.md](../features/ts6-ui-extension-points.md) (UI hooks).
 - Human testing: [features/testing-guide.md](../features/testing-guide.md).

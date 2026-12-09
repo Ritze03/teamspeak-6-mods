@@ -106,7 +106,9 @@ Verified: item appears below the built-in entries, runs with `{clientId 146, sch
 `{channelId "44", schid 1}` for a channel row; selecting it closes the menu; handler receives one argument (the DOM event).
 - Client/channel rows are DOM `.ts-server-tree-item-leaf.client|.channel`, a Vue component with prop `data` = the model.
   Context menus opened from other places (chat, header, tabs) use the same container; the target discovery above
-  then needs another `closest()` selector (**untested** for server/chat/avatar menus).
+  then needs another `closest()` selector (**untested** for server/avatar menus). Chat message menus carry
+  `allowTextInteraction` + `textInteractionElement` (the clicked element) in `data` and render a read-only Copy / Select All block
+  whose Copy is enabled only while text is selected; see [mod-copyimage.md](mod-copyimage.md).
 - Built-ins remain (including destructive ones such as kick/ban); a mod can also *remove* items by filtering
   `d.sections[*].items` (identify by `title`; titles are localized, so match the localization key's English text
   only as a fallback).

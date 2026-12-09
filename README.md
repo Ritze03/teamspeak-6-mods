@@ -50,6 +50,7 @@ switch it on and open the card for its settings. To go back to normal, switch th
 | Theme tools | Theme picker, one-click reload, live reload of the active theme |
 | Split long messages | Splits long chat messages and raises the input limit |
 | Compress images | Shrinks large images before upload |
+| Copy images | Right-click an image in a chat: Copy puts the picture on the clipboard |
 
 ## Your own mods
 

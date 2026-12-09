@@ -3,7 +3,7 @@
 A practical checklist to try every mod by hand. Each mod: **try** (what to do) and **expect** (what you should see). Mod docs have the
 details: [agc.md](agc.md), [mods-panel.md](mods-panel.md), [mod-net.md](mod-net.md), [mod-power.md](mod-power.md),
 [mod-aware.md](mod-aware.md), [mod-layout.md](mod-layout.md), [mod-theme.md](mod-theme.md), [mod-chat.md](mod-chat.md),
-[mod-files.md](mod-files.md). Framework: [ts6-mod-api.md](ts6-mod-api.md). Automated checks are separate (`node tools/test/run-all.mjs`).
+[mod-files.md](mod-files.md), [mod-copyimage.md](mod-copyimage.md). Framework: [ts6-mod-api.md](ts6-mod-api.md). Automated checks are separate (`node tools/test/run-all.mjs`).
 
 Test clients must never use your real microphone or speakers: run-all mutes isolated clients automatically (`connect_muted` alone
 does not mute on this build); check with `tools/rig/audio-audit.mjs <cdp-port>`. Test windows run in a headless Sway, never on your
@@ -143,6 +143,17 @@ Compresses images that are over a size threshold (default 5 MB; maximum long edg
 4. Switch off. Expect: stock behaviour (large images rejected by chat, no notification).
 
 Note: the result has no EXIF or GPS data (always stripped).
+
+## copyimage
+
+Makes the grayed-out Copy entry in the right-click menu of chat images copy the picture.
+
+1. Switch on. In a chat, right-click an image (on a TS3 server an image link in a message is shown as an image; in a TS6 account chat an
+   attached picture). Expect: the stock "Copy" entry is enabled (it is gray without the mod).
+2. Click Copy, then paste into an image editor or another app. Expect: the picture itself (same size, with transparency if it had any),
+   whatever the source format (JPEG, WebP, GIF, PNG). No notification on success.
+3. Right-click ordinary message text: Copy is gray without a selection and copies the selected text with one, as before.
+4. Switch off. Expect: Copy on an image is gray again.
 
 ## Everything off = vanilla
 
