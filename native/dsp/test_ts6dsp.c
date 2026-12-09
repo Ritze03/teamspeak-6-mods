@@ -187,8 +187,34 @@ static void test_comp_bypass(void) {
 
 #define RUN(t) do { int before = fails; printf("%s\n", #t); t(); printf("%s %s\n", fails == before ? "PASS" : "FAIL", #t); } while (0)
 
+/* max cut: the leveler gain never goes below min_gain_db; values beyond the slider ranges (+100 / -100) are accepted */
+static void test_gain_limits(void) {
+    struct { float in_db, gate, mn, mx, want; } c[] = {
+        { -10, -60, -6, 12, -6 },      /* loud input wants -22, cut limited to -6 */
+        { -10, -60, -100, 12, -22 },   /* -100 accepted: cut beyond the old -24..0 */
+        { -70, -90, -12, 100, 38 },    /* +100 accepted: boost beyond the old 24 */
+    };
+    for (int k = 0; k < 3; k++) {
+        ts6dsp_params p; ts6dsp_default_params(&p);
+        p.ratio = 1; p.makeup_db = 0; p.lookahead_ms = 0; p.gate_db = c[k].gate; p.min_gain_db = c[k].mn; p.max_gain_db = c[k].mx;
+        ts6dsp *s = ts6dsp_create(SR, 1, &p);
+        float amp = dbf(c[k].in_db) * 1.41421356f, lg = 0, lo = 0;
+        for (int blk = 0; blk < 3000; blk++) { /* 30 s */
+            float b[480];
+            for (int i = 0; i < 480; i++) b[i] = amp * sinf(2 * PI * 300 * (float)(blk * 480 + i) / SR);
+            ts6dsp_process_f32(s, b, 480);
+            ts6dsp_get_meters(s, NULL, NULL, &lg);
+            if (lg < lo) lo = lg;
+        }
+        printf("  min_gain %g max_gain %g input %g dBFS: final %.2f dB (want %.1f), lowest %.2f\n", c[k].mn, c[k].mx, c[k].in_db, lg, c[k].want, lo);
+        CHECK(fabsf(lg - c[k].want) < 0.5f, "final gain %.2f vs wanted %.1f", lg, c[k].want);
+        if (c[k].want == c[k].mn) CHECK(lo >= c[k].mn - 0.01f, "gain %.3f below min_gain", lo);
+        ts6dsp_destroy(s);
+    }
+}
+
 int main(void) {
-    RUN(test_burst); RUN(test_leveler); RUN(test_latency); RUN(test_denormal); RUN(test_click); RUN(test_s16); RUN(test_comp_bypass);
+    RUN(test_burst); RUN(test_leveler); RUN(test_gain_limits); RUN(test_latency); RUN(test_denormal); RUN(test_click); RUN(test_s16); RUN(test_comp_bypass);
     printf(fails ? "%d check(s) FAILED\n" : "all tests passed\n", fails);
     return fails != 0;
 }

@@ -128,7 +128,7 @@ of delay to **all** playback (default 5 ms; 0 = hard limiter, no delay).
 
 Config keys: `enabled` (bool, default false; the mod drives it, see the vanilla rule), `mode` (`whole`\|`per_speaker`), `preset` (name; the
 mod writes `voice`, `music`, `quiet`, `user_<id>` or `custom`; legacy values such as `balanced` are shown as "custom"), `strength`
-(0-100, legacy, ignored by the mod), plus the `ts6dsp` parameters `target_db`, `max_gain_db`, `gate_db`, `comp_enabled` (bool, default false: compressor stage bypassed, see "Compressor switch"), `threshold_db`, `ratio`,
+(0-100, legacy, ignored by the mod), plus the `ts6dsp` parameters `target_db`, `max_gain_db`, `min_gain_db`, `gate_db`, `comp_enabled` (bool, default false: compressor stage bypassed, see "Compressor switch"), `threshold_db`, `ratio`,
 `knee_db`, `attack_ms`, `release_ms`, `makeup_db`, `lookahead_ms`, `ceiling_db` (ranges/defaults: [native/dsp/README.md](../../native/dsp/README.md)).
 (`dashboard_button` is gone from the native config; the Dashboard button is its own mod, see [mods-panel.md](mods-panel.md).)
 Persisted to `$XDG_CONFIG_HOME/ts6-mods/agc.json` (fallback `$HOME/.config/...`); log `$XDG_STATE_HOME/ts6-mods/ts6mod.log`.
@@ -165,11 +165,16 @@ mode/preset/parameter/meter boxes are dimmed (still editable).
 
 ### Preset values
 
-| | target | max boost | gate | compressor | threshold | ratio | knee | attack | release | make-up | lookahead | ceiling |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **Voice** (= DSP defaults) | -32 dB | 12 dB | -60 dB | off | -24 dB | 1:1 | 6 dB | 5 ms | 150 ms | 4 dB | 5 ms | -12 dB |
-| **Music** | -18 dB | 6 dB | -60 dB | off | -18 dB | 2:1 | 12 dB | 20 ms | 400 ms | 2 dB | 5 ms | -1 dB |
-| **Quiet night** | -26 dB | 18 dB | -55 dB | off | -30 dB | 6:1 | 6 dB | 2 ms | 120 ms | 0 dB | 8 ms | -6 dB |
+| | target | max boost | max cut | gate | compressor | threshold | ratio | knee | attack | release | make-up | lookahead | ceiling |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **Voice** (= DSP defaults) | -32 dB | 12 dB | -12 dB | -60 dB | off | -24 dB | 1:1 | 6 dB | 5 ms | 150 ms | 4 dB | 5 ms | -12 dB |
+| **Music** | -18 dB | 6 dB | -12 dB | -60 dB | off | -18 dB | 2:1 | 12 dB | 20 ms | 400 ms | 2 dB | 5 ms | -1 dB |
+| **Quiet night** | -26 dB | 18 dB | -12 dB | -55 dB | off | -30 dB | 6:1 | 6 dB | 2 ms | 120 ms | 0 dB | 8 ms | -6 dB |
+
+Why (max cut, typed limits): the user wanted the leveler's boost and cut limits freely choosable. The sliders show the sensible
+range (boost 0..24, cut -24..0, cut default -12 = the old fixed value); the number box next to each accepts typed values out to
++100 / -100 (`inputMin`/`inputMax` of `ui.slider`; the thumb pins at the end). Native clamps are 0..100 and -100..0. Configs and
+saved user presets without `min_gain_db` read as -12.
 
 The compressor columns are the values it takes when switched on; with it off they have no effect (make-up included).
 Leveler targets/boosts are unchanged: speech at RMS -20 dBFS with the limiter at -1 dB is already loud, and the peaks the leveler

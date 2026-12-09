@@ -7,6 +7,12 @@ All notable user-facing changes, newest first. Categories:
 **Removed** (things taken out),
 **Info** (notes worth knowing).
 
+## 2026-12-09
+
+### Added
+- **Leveler max cut**: you can now choose how much the leveler may turn down loud
+  speakers, and type in larger values for boost and cut.
+
 ## 2026-12-05
 
 ### Info

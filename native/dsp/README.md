@@ -8,7 +8,7 @@ Linked detection: all channels get the same gain. No allocation, locks or syscal
     make test      # self-test, exit code != 0 on failure
     make wavproc   # ./wavproc in.wav out.wav [key=value ...]   (16-bit PCM, mono/stereo)
 
-Example: `./wavproc in.wav out.wav ratio=4 lookahead=10 makeup=6`. Keys: `enabled comp target max_gain
+Example: `./wavproc in.wav out.wav ratio=4 lookahead=10 makeup=6`. Keys: `enabled comp target max_gain min_gain
 gate threshold ratio knee attack release makeup lookahead ceiling`. Output is latency-compensated.
 
 ## Parameters (`ts6dsp_params`; values are clamped to the range)
@@ -17,7 +17,8 @@ gate threshold ratio knee attack release makeup lookahead ceiling`. Output is la
 |---|---|---|---|
 | enabled | 0/1 | 1 | 0 = bypass (delayed by the same latency, 10 ms crossfade) |
 | target_db | -40..0 | -32 | leveler target RMS |
-| max_gain_db | 0..24 | 12 | max leveler boost (cut is fixed at -12) |
+| max_gain_db | 0..100 | 12 | max leveler boost (UI slider 0..24, larger values typed) |
+| min_gain_db | -100..0 | -12 | max leveler cut, the gain floor (UI slider -24..0, larger values typed) |
 | gate_db | -90..-20 | -60 | input RMS below this: leveler holds, silence/noise is not pumped up |
 | comp_enabled | 0/1 | 0 | compressor stage on/off; off = no gain reduction and no make-up (ramped out, gain reduction decays with the release time) |
 | threshold_db | -60..0 | -24 | compressor threshold (peak level) |

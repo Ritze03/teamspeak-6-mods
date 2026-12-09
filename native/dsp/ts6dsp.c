@@ -6,7 +6,6 @@
 
 #define MAX_CH 16
 #define MAX_LOOKAHEAD_MS 20.0f
-#define LEVELER_MIN_DB (-12.0f) /* ponytail: max cut fixed, not exposed */
 #define DB2LOG2 0.16609640474f  /* dB -> log2 of amplitude */
 
 struct ts6dsp {
@@ -34,7 +33,7 @@ struct ts6dsp {
 static float clampf(float v, float lo, float hi) { return !(v >= lo) ? lo : v > hi ? hi : v; }
 
 void ts6dsp_default_params(ts6dsp_params *p) {
-    ts6dsp_params d = { 1, -32.f, 12.f, -60.f, 0, -24.f, 1.f, 6.f, 5.f, 150.f, 4.f, 5.f, -12.f };
+    ts6dsp_params d = { 1, -32.f, 12.f, -12.f, -60.f, 0, -24.f, 1.f, 6.f, 5.f, 150.f, 4.f, 5.f, -12.f };
     *p = d;
 }
 
@@ -42,7 +41,8 @@ static void sanitize(ts6dsp_params *p) {
     p->enabled = p->enabled != 0;
     p->comp_enabled = p->comp_enabled != 0;
     p->target_db = clampf(p->target_db, -40, 0);
-    p->max_gain_db = clampf(p->max_gain_db, 0, 24);
+    p->max_gain_db = clampf(p->max_gain_db, 0, 100);
+    p->min_gain_db = clampf(p->min_gain_db, -100, 0);
     p->gate_db = clampf(p->gate_db, -90, -20);
     p->threshold_db = clampf(p->threshold_db, -60, 0);
     p->ratio = clampf(p->ratio, 1, 20);
@@ -181,10 +181,12 @@ void ts6dsp_process_f32(ts6dsp *s, float *buf, int frames) {
         if (ms < 1e-20f) ms = 1e-20f;
         in_db = 10.0f * log10f(ms); /* ponytail: transcendental per sample, cheap enough for voice rates */
         if (in_db > p->gate_db) {
-            float des = clampf(p->target_db - in_db, LEVELER_MIN_DB, p->max_gain_db);
+            float des = clampf(p->target_db - in_db, p->min_gain_db, p->max_gain_db);
             lg += (des - lg) * (des < lg ? s->a_ld : s->a_lu);
         } else if (lg > p->max_gain_db) {
             lg += (p->max_gain_db - lg) * s->a_ld; /* max_gain lowered at runtime */
+        } else if (lg < p->min_gain_db) {
+            lg += (p->min_gain_db - lg) * s->a_lu; /* max cut raised at runtime */
         }
 
         /* --- compressor: peak detector -> soft-knee computer -> dB-domain attack/release --- */

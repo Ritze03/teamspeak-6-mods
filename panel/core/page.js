@@ -254,12 +254,12 @@
     footer: (...kids) => el('div', { class: 'mods-foot' }, ...kids),
     button: ({ label, onClick, kind }) => el('button', { class: kind === 'link' ? 'mods-link' : 'mods-pill', type: 'button', on: { click: onClick || (() => {}) } }, label),
     pill: ({ label, onClick, on }) => { const b = el('button', { class: 'mods-pill' + (on ? ' on' : ''), type: 'button', on: { click: onClick || (() => {}) } }, label); return { el: b, set(v) { b.classList.toggle('on', !!v); } }; },
-    slider({ label, min, max, step, unit, value, help, onInput, onCommit }) {
+    slider({ label, min, max, step, unit, value, help, inputMin = min, inputMax = max, onInput, onCommit }) {  // inputMin/inputMax: the number box accepts typed values beyond the slider range (thumb pins at the end)
       const range = el('input', { class: 'mods-range', type: 'range', min, max, step, value });
-      const num = el('input', { type: 'number', min, max, step, value: fmt(value, step) });
+      const num = el('input', { type: 'number', min: inputMin, max: inputMax, step, value: fmt(value, step) });
       const root = el('div', { class: 'mods-field', title: help || '' }, el('label', label, help ? helpMark(help) : null), range, el('span', { class: 'mods-num' }, num, el('em', unit || '')));
       range.addEventListener('input', () => { num.value = fmt(+range.value, step); onInput && onInput(+range.value); });
-      num.addEventListener('change', () => { const x = Math.min(max, Math.max(min, +num.value)); if (!isNaN(x)) { range.value = x; num.value = fmt(x, step); (onCommit || onInput) && (onCommit || onInput)(x); } });
+      num.addEventListener('change', () => { const x = Math.min(inputMax, Math.max(inputMin, +num.value)); if (!isNaN(x)) { range.value = x; num.value = fmt(x, step); (onCommit || onInput) && (onCommit || onInput)(x); } });
       return { el: root, set(v) { if (document.activeElement !== range) range.value = v; if (document.activeElement !== num) num.value = fmt(v, step); } };
     },
     meter({ label, kind }) {

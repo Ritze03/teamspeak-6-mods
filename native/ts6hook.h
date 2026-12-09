@@ -27,6 +27,7 @@ enum {
     TPM_RELEASE   = 1u << 7,
     TPM_MAKEUP    = 1u << 8,
     TPM_CEILING   = 1u << 9,
+    TPM_MINGAIN   = 1u << 10,
 };
 
 typedef struct {

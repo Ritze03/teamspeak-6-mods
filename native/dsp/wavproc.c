@@ -1,5 +1,5 @@
 /* wavproc in.wav out.wav [key=value ...]  -- 16-bit PCM WAV through the ts6dsp chain.
- * Keys: enabled comp target max_gain gate threshold ratio knee attack release makeup lookahead ceiling
+ * Keys: enabled comp target max_gain min_gain gate threshold ratio knee attack release makeup lookahead ceiling
  * Output is latency-compensated (same length as input). */
 #include "ts6dsp.h"
 #include <math.h>
@@ -18,7 +18,7 @@ int main(int argc, char **argv) {
     if (argc < 3) return die("usage: wavproc in.wav out.wav [key=value ...]");
     ts6dsp_params p; ts6dsp_default_params(&p);
     struct { const char *k; float *f; } keys[] = {
-        { "target", &p.target_db }, { "max_gain", &p.max_gain_db }, { "gate", &p.gate_db },
+        { "target", &p.target_db }, { "max_gain", &p.max_gain_db }, { "min_gain", &p.min_gain_db }, { "gate", &p.gate_db },
         { "threshold", &p.threshold_db }, { "ratio", &p.ratio }, { "knee", &p.knee_db },
         { "attack", &p.attack_ms }, { "release", &p.release_ms }, { "makeup", &p.makeup_db },
         { "lookahead", &p.lookahead_ms }, { "ceiling", &p.ceiling_db } };

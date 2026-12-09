@@ -101,6 +101,7 @@ static float dbf(float db) { return powf(10.0f, db * 0.05f); }
 static void apply_mask(ts6dsp_params *p, const ov_t *o) {
     if (o->mask & TPM_TARGET)    p->target_db    = o->params.target_db;
     if (o->mask & TPM_MAXGAIN)   p->max_gain_db  = o->params.max_gain_db;
+    if (o->mask & TPM_MINGAIN)   p->min_gain_db  = o->params.min_gain_db;
     if (o->mask & TPM_GATE)      p->gate_db      = o->params.gate_db;
     if (o->mask & TPM_THRESHOLD) p->threshold_db = o->params.threshold_db;
     if (o->mask & TPM_RATIO)     p->ratio        = o->params.ratio;

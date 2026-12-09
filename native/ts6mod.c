@@ -366,6 +366,7 @@ static void cfg_apply_json(cfg_t *c, const char *b) {
     if (jstr(b, "mode", s, sizeof s)) { if (!strcmp(s, "whole")) snprintf(c->mode, sizeof c->mode, "whole"); else if (!strcmp(s, "per_speaker")) snprintf(c->mode, sizeof c->mode, "per_speaker"); }
     if (jnum(b, "target_db", &f)) c->p.target_db = f;
     if (jnum(b, "max_gain_db", &f)) c->p.max_gain_db = f;
+    if (jnum(b, "min_gain_db", &f)) c->p.min_gain_db = f;
     if (jnum(b, "gate_db", &f)) c->p.gate_db = f;
     if (jbool(b, "comp_enabled", &i)) c->p.comp_enabled = i;
     if (jnum(b, "threshold_db", &f)) c->p.threshold_db = f;
@@ -383,10 +384,10 @@ static void cfg_apply_json(cfg_t *c, const char *b) {
 static int cfg_json(const cfg_t *c, char *o, size_t cap) {
     const ts6dsp_params *p = &c->p;
     return snprintf(o, cap,
-        "{\"enabled\":%s,\"mode\":\"%s\",\"preset\":\"%s\",\"strength\":%.1f,\"target_db\":%.2f,\"max_gain_db\":%.2f,\"gate_db\":%.2f,"
+        "{\"enabled\":%s,\"mode\":\"%s\",\"preset\":\"%s\",\"strength\":%.1f,\"target_db\":%.2f,\"max_gain_db\":%.2f,\"min_gain_db\":%.2f,\"gate_db\":%.2f,"
         "\"comp_enabled\":%s,\"threshold_db\":%.2f,\"ratio\":%.2f,\"knee_db\":%.2f,\"attack_ms\":%.2f,\"release_ms\":%.2f,"
         "\"makeup_db\":%.2f,\"lookahead_ms\":%.2f,\"ceiling_db\":%.2f}",
-        c->enabled ? "true" : "false", c->mode, c->preset, c->strength, p->target_db, p->max_gain_db, p->gate_db, p->comp_enabled ? "true" : "false", p->threshold_db,
+        c->enabled ? "true" : "false", c->mode, c->preset, c->strength, p->target_db, p->max_gain_db, p->min_gain_db, p->gate_db, p->comp_enabled ? "true" : "false", p->threshold_db,
         p->ratio, p->knee_db, p->attack_ms, p->release_ms, p->makeup_db, p->lookahead_ms, p->ceiling_db);
 }
 
@@ -412,7 +413,7 @@ static void cfg_load(void) {
 static float clampf(float v, float lo, float hi) { return !(v >= lo) ? lo : v > hi ? hi : v; }
 static void cfg_clamp(cfg_t *c) {
     ts6dsp_params *p = &c->p;
-    p->target_db = clampf(p->target_db, -40, 0); p->max_gain_db = clampf(p->max_gain_db, 0, 24);
+    p->target_db = clampf(p->target_db, -40, 0); p->max_gain_db = clampf(p->max_gain_db, 0, 100); p->min_gain_db = clampf(p->min_gain_db, -100, 0);
     p->gate_db = clampf(p->gate_db, -90, -20); p->threshold_db = clampf(p->threshold_db, -60, 0);
     p->ratio = clampf(p->ratio, 1, 20); p->knee_db = clampf(p->knee_db, 0, 24);
     p->attack_ms = clampf(p->attack_ms, 0.1f, 200); p->release_ms = clampf(p->release_ms, 5, 2000);
@@ -482,6 +483,7 @@ static int parse_override(const char *body, ts6hook_override *ov) {
         ts6dsp_default_params(&ov->params);
         if (jnum(p, "target_db", &f))    { ov->params.target_db = f;    ov->param_mask |= TPM_TARGET; }
         if (jnum(p, "max_gain_db", &f))  { ov->params.max_gain_db = f;  ov->param_mask |= TPM_MAXGAIN; }
+        if (jnum(p, "min_gain_db", &f))  { ov->params.min_gain_db = f;  ov->param_mask |= TPM_MINGAIN; }
         if (jnum(p, "gate_db", &f))      { ov->params.gate_db = f;      ov->param_mask |= TPM_GATE; }
         if (jnum(p, "threshold_db", &f)) { ov->params.threshold_db = f; ov->param_mask |= TPM_THRESHOLD; }
         if (jnum(p, "ratio", &f))        { ov->params.ratio = f;        ov->param_mask |= TPM_RATIO; }

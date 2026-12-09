@@ -161,7 +161,7 @@ export default async function (ctx) {
       ctx.equal((await nat('/config')).preset, 'custom', 'deleting the selected preset leaves the values as "custom"');
 
       // an unknown native preset name (the native default's legacy "balanced") with the Voice values selects Voice by value
-      const voice = { target_db: -20, max_gain_db: 12, gate_db: -50, threshold_db: -24, ratio: 3, knee_db: 6, attack_ms: 5, release_ms: 150, makeup_db: 4, lookahead_ms: 5, ceiling_db: -1, comp_enabled: false };
+      const voice = { target_db: -20, max_gain_db: 12, min_gain_db: -12, gate_db: -50, threshold_db: -24, ratio: 3, knee_db: 6, attack_ms: 5, release_ms: 150, makeup_db: 4, lookahead_ms: 5, ceiling_db: -1, comp_enabled: false };
       await nat('/config', { preset: 'balanced', ...voice });
       await ctx.waitFor(`!!document.querySelector('${BODY} [data-preset="voice"].on')`, 'legacy preset name with Voice values highlights Voice', 5000);
       ctx.assert(!/do not match a preset/.test(await ctx.eval(`document.querySelector('${BODY}').textContent`)), 'no "custom" note for a value-matched preset');

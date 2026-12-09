@@ -7,7 +7,8 @@
   /* key, label, min, max, step, unit, help, group (ranges = native/dsp/README.md; the native module clamps anyway) */
   const PARAMS = [
     ['target_db', 'Target level', -40, 0, 1, 'dB', 'How loud the slow leveler wants every speaker to end up (average level). Lower = quieter overall.', 'Leveler'],
-    ['max_gain_db', 'Max boost', 0, 24, 1, 'dB', 'The most the leveler may turn up a quiet speaker. 0 = it never boosts, only lowers.', 'Leveler'],
+    ['max_gain_db', 'Max boost', 0, 24, 1, 'dB', 'The most the leveler may turn up a quiet speaker. 0 = it never boosts, only lowers. Type a value to go beyond the slider (up to +100).', 'Leveler', 0, 100],
+    ['min_gain_db', 'Max cut', -24, 0, 1, 'dB', 'The most the leveler may turn down a loud speaker. 0 = it never lowers, only boosts. Type a value to go beyond the slider (down to -100).', 'Leveler', -100, 0],
     ['gate_db', 'Noise gate', -90, -20, 1, 'dB', 'Below this input level the leveler stands still, so pauses and background noise are not pumped up. Raise it for noisy microphones.', 'Leveler'],
     ['threshold_db', 'Threshold', -60, 0, 1, 'dB', 'Peaks above this level are pressed down by the compressor.', 'Compressor'],
     ['ratio', 'Ratio', 1, 20, 0.5, ':1', 'How hard peaks above the threshold are pressed down. 1 = no compression, 20 = nearly a wall.', 'Compressor'],
@@ -22,11 +23,11 @@
   const USER_KEYS = KEYS.filter(k => k !== 'lookahead_ms');   // per-user overrides cannot change the lookahead (one delay line length for all)
   /* comp_enabled is the compressor on/off switch (boolean, not a slider); presets carry it next to the numbers */
   const values = (...v) => Object.assign(Object.fromEntries(KEYS.map((k, i) => [k, v[i]])), { comp_enabled: false });
-  /*                              target maxG gate thr  ratio knee att  rel  makeup look ceil */
+  /*                              target maxG minG gate thr  ratio knee att  rel  makeup look ceil */
   const PRESETS = {
-    voice: { title: 'Voice', blurb: 'Evens out speakers and tames peaks; the default everyday setting.', values: values(-32, 12, -60, -24, 1, 6, 5, 150, 4, 5, -12) },
-    music: { title: 'Music', blurb: 'Light touch for music bots: keeps the dynamics, only lifts quiet parts a little and stops peaks.', values: values(-18, 6, -60, -18, 2, 12, 20, 400, 2, 5, -1) },
-    quiet: { title: 'Quiet night', blurb: 'Low overall volume with strong peak control: whispers stay audible, shouting never gets loud.', values: values(-26, 18, -55, -30, 6, 6, 2, 120, 0, 8, -6) },
+    voice: { title: 'Voice', blurb: 'Evens out speakers and tames peaks; the default everyday setting.', values: values(-32, 12, -12, -60, -24, 1, 6, 5, 150, 4, 5, -12) },
+    music: { title: 'Music', blurb: 'Light touch for music bots: keeps the dynamics, only lifts quiet parts a little and stops peaks.', values: values(-18, 6, -12, -60, -18, 2, 12, 20, 400, 2, 5, -1) },
+    quiet: { title: 'Quiet night', blurb: 'Low overall volume with strong peak control: whispers stay audible, shouting never gets loud.', values: values(-26, 18, -12, -55, -30, 6, 6, 2, 120, 0, 8, -6) },
   };
   const NAME_MAX = 32;
 
@@ -96,7 +97,7 @@
   const customs = () => modApi.storage.get('presets', {});
   const isUserKey = key => typeof key === 'string' && key.startsWith('user_');
   /* user presets saved before the switch existed have no comp_enabled: they keep the compressor on (what they were made with) */
-  const presetValues = key => PRESETS[key] ? PRESETS[key].values : (isUserKey(key) && customs()[key.slice(5)] ? Object.assign({ comp_enabled: true }, customs()[key.slice(5)].values) : null);
+  const presetValues = key => PRESETS[key] ? PRESETS[key].values : (isUserKey(key) && customs()[key.slice(5)] ? Object.assign({ comp_enabled: true, min_gain_db: -12 }, customs()[key.slice(5)].values) : null);
   const pick = o => Object.assign(Object.fromEntries(KEYS.map(k => [k, o[k]])), { comp_enabled: !!o.comp_enabled });
   const same = (a, b) => !!a.comp_enabled === !!b.comp_enabled && KEYS.every(k => Math.abs(a[k] - b[k]) < 0.006);
   const presetName = key => PRESETS[key] ? PRESETS[key].title : customs()[key.slice(5)].name;
@@ -184,8 +185,8 @@
   const inPct = db => Math.max(0, (db + 80) / 80 * 100), inText = db => (db < -100 ? 'silence' : db.toFixed(1) + ' dB');
 
   /* one parameter field: the kit's slider + number input; the help text is its hover tooltip */
-  function paramField(ui, h, [key, label, min, max, step, unit, help], onInput, onCommit) {
-    const s = ui.slider({ label, min, max, step, unit, value: min, help, onInput, onCommit });
+  function paramField(ui, h, [key, label, min, max, step, unit, help, , inputMin, inputMax], onInput, onCommit) {
+    const s = ui.slider({ label, min, max, step, unit, value: min, help, inputMin, inputMax, onInput, onCommit });
     return { key, s, el: h('div', { class: 'aud-param', 'data-key': key }, s.el) };
   }
   const MODE_NAMES = { whole: 'Whole stream', per_speaker: 'Per speaker' };
@@ -420,7 +421,7 @@
       pills.forEach(x => x.b.el.setAttribute('data-agc', x.v || 'default'));
       const rows = USER_KEYS.map(key => {
         const def = PARAMS.find(p => p[0] === key), cb = h('input', { type: 'checkbox', title: 'Use own value for this user' });
-        const s = ui.slider({ label: def[1], min: def[2], max: def[3], step: def[4], unit: def[5], value: def[2], onInput: x => { cb.checked = true; edit(r => { r.params = Object.assign({}, r.params, { [key]: x }); }); } });
+        const s = ui.slider({ label: def[1], min: def[2], max: def[3], step: def[4], unit: def[5], value: def[2], help: def[6], inputMin: def[8], inputMax: def[9], onInput: x => { cb.checked = true; edit(r => { r.params = Object.assign({}, r.params, { [key]: x }); }); } });
         cb.addEventListener('change', () => edit(r => { const p = Object.assign({}, r.params); if (cb.checked) p[key] = S.cfg ? S.cfg[key] : def[2]; else delete p[key]; r.params = p; }));
         return { key, cb, s, el: h('div', { class: 'aud-uparam', 'data-key': key }, cb, s.el) };
       });

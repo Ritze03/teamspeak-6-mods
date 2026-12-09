@@ -12,7 +12,8 @@ typedef struct {
     int   enabled;       /* 0 = bypass (still delayed by latency, crossfaded in 10 ms), 1 = process */
     /* leveler */
     float target_db;     /* target RMS, -40..0, default -32 */
-    float max_gain_db;   /* max boost, 0..24, default 12 */
+    float max_gain_db;   /* max boost, 0..100, default 12 */
+    float min_gain_db;   /* max cut (leveler gain floor), -100..0, default -12 */
     float gate_db;       /* input RMS below this: leveler holds, -90..-20, default -60 */
     /* compressor */
     int   comp_enabled;  /* 0 = stage bypassed: no reduction and no make-up, default 0 (see README) */
