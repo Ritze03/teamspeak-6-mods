@@ -10,6 +10,8 @@ All notable user-facing changes, newest first. Categories:
 ## 2026-12-09
 
 ### Added
+- **Per-user pre-gain**: set a fixed volume change for a single user that applies before
+  any other processing.
 - **Leveler max cut**: you can now choose how much the leveler may turn down loud
   speakers, and type in larger values for boost and cut.
 

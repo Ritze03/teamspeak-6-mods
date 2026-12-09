@@ -478,6 +478,7 @@ static int parse_override(const char *body, ts6hook_override *ov) {
     int i; float f;
     if (jbool(o, "enabled", &i)) { ov->has_enabled = 1; ov->enabled = i; }
     if (jnum(o, "gain_db", &f)) { ov->has_gain = 1; ov->gain_db = f; }
+    if (jnum(o, "pregain_db", &f)) { ov->has_pregain = 1; ov->pregain_db = clampf(f, -100, 100); }
     const char *p = jfind(o, "params");
     if (p && *p == '{') {
         ts6dsp_default_params(&ov->params);

@@ -52,7 +52,7 @@ typedef struct {
     _Atomic uint64_t frames, seen;       /* seen = LRU stamp */
     _Atomic int      proc;               /* run the DSP (g_active && override.enabled) */
     _Atomic int      ovflag;             /* an override exists for this cid (display) */
-    _Atomic float    gain_lin, ceil_lin; /* extra output gain; DSP ceiling (for the post-gain clamp) */
+    _Atomic float    pregain_lin, gain_lin, ceil_lin; /* pre-DSP input gain; extra output gain; DSP ceiling (for the post-gain clamp) */
     _Atomic float    in_db, gr_db, lg_db, out_peak; /* meters */
 } speaker_t;
 static speaker_t g_sp[MAX_SPEAKERS];
@@ -62,6 +62,7 @@ static _Atomic uint64_t g_seen_ctr;
 typedef struct {
     uint32_t cid; int schid; int present;
     int enabled;                 /* default 1 */
+    int has_pregain; float pregain_db;
     int has_gain; float gain_db;
     uint32_t mask; ts6dsp_params params;
     _Atomic unsigned seq;        /* seqlock: audio thread reads this entry when claiming a slot */
@@ -113,11 +114,12 @@ static void apply_mask(ts6dsp_params *p, const ov_t *o) {
 }
 
 /* control-thread resolution (holds g_lock): base + override for cid. */
-static void resolve_locked(uint32_t cid, ts6dsp_params *out, int *enabled, float *gain_db, int *has_ov) {
-    *out = g_base; *enabled = 1; *gain_db = 0.f; *has_ov = 0;
+static void resolve_locked(uint32_t cid, ts6dsp_params *out, int *enabled, float *gain_db, float *pregain_db, int *has_ov) {
+    *out = g_base; *enabled = 1; *gain_db = 0.f; *pregain_db = 0.f; *has_ov = 0;
     for (int i = 0; i < MAX_OV; i++) if (g_ov[i].present && g_ov[i].cid == cid) {
         *has_ov = 1; *enabled = g_ov[i].enabled;
         if (g_ov[i].has_gain) *gain_db = g_ov[i].gain_db;
+        if (g_ov[i].has_pregain) *pregain_db = g_ov[i].pregain_db;
         apply_mask(out, &g_ov[i]);
         break;
     }
@@ -125,7 +127,7 @@ static void resolve_locked(uint32_t cid, ts6dsp_params *out, int *enabled, float
 }
 
 /* audio-thread resolution (lock-free): base and the matching override via seqlocks. */
-static void resolve_lf(uint32_t cid, ts6dsp_params *out, int *enabled, float *gain_db, int *has_ov) {
+static void resolve_lf(uint32_t cid, ts6dsp_params *out, int *enabled, float *gain_db, float *pregain_db, int *has_ov) {
     for (int tries = 0; tries < 8; tries++) {
         unsigned s = atomic_load_explicit(&g_base_seq, memory_order_acquire);
         if (s & 1u) continue;
@@ -135,7 +137,7 @@ static void resolve_lf(uint32_t cid, ts6dsp_params *out, int *enabled, float *ga
     }
     ts6dsp_default_params(out);
 base_ok:
-    *enabled = 1; *gain_db = 0.f; *has_ov = 0;
+    *enabled = 1; *gain_db = 0.f; *pregain_db = 0.f; *has_ov = 0;
     for (int i = 0; i < MAX_OV; i++) {
         if (!g_ov[i].present || g_ov[i].cid != cid) continue;
         for (int tries = 0; tries < 8; tries++) {
@@ -147,6 +149,7 @@ base_ok:
             if (!o.present || o.cid != cid) break;
             *has_ov = 1; *enabled = o.enabled;
             if (o.has_gain) *gain_db = o.gain_db;
+            if (o.has_pregain) *pregain_db = o.pregain_db;
             apply_mask(out, &o);
             break;
         }
@@ -156,10 +159,11 @@ base_ok:
 }
 
 /* ---- slot configuration ------------------------------------------------ */
-static void config_slot(speaker_t *sp, const ts6dsp_params *p, int enabled, float gain_db, int has_ov) {
+static void config_slot(speaker_t *sp, const ts6dsp_params *p, int enabled, float gain_db, float pregain_db, int has_ov) {
     ts6dsp *d = atomic_load_explicit(&sp->dsp, memory_order_acquire);
     if (d) ts6dsp_set_params(d, p);
     atomic_store(&sp->ceil_lin, dbf(p->ceiling_db));
+    atomic_store(&sp->pregain_lin, dbf(pregain_db));
     atomic_store(&sp->gain_lin, dbf(gain_db));
     atomic_store(&sp->proc, atomic_load(&g_active) && enabled);
     atomic_store(&sp->ovflag, has_ov);
@@ -169,9 +173,9 @@ static void config_slot(speaker_t *sp, const ts6dsp_params *p, int enabled, floa
 static void reapply_slot_locked(speaker_t *sp) {
     uint32_t cid = atomic_load(&sp->cid);
     if (!cid) return;
-    ts6dsp_params p; int en, ov; float g;
-    resolve_locked(cid, &p, &en, &g, &ov);
-    config_slot(sp, &p, en, g, ov);
+    ts6dsp_params p; int en, ov; float g, pg;
+    resolve_locked(cid, &p, &en, &g, &pg, &ov);
+    config_slot(sp, &p, en, g, pg, ov);
 }
 
 /* ---- audio-thread slot lookup / claim --------------------------------- */
@@ -201,9 +205,9 @@ static speaker_t *claim(uint32_t cid, int schid) {
     atomic_store(&sp->lg_db, 0.f); atomic_store(&sp->out_peak, 0.f);
     ts6dsp *d = atomic_load_explicit(&sp->dsp, memory_order_acquire);
     if (d) ts6dsp_reset(d);
-    ts6dsp_params p; int en, ov; float g;
-    resolve_lf(cid, &p, &en, &g, &ov);
-    config_slot(sp, &p, en, g, ov);
+    ts6dsp_params p; int en, ov; float g, pg;
+    resolve_lf(cid, &p, &en, &g, &pg, &ov);
+    config_slot(sp, &p, en, g, pg, ov);
     return sp;
 }
 
@@ -247,6 +251,10 @@ static long detour(void *sender, int16_t *pcm, int frames, int channels, long ra
 
     atomic_store_explicit(&sp->seen, atomic_fetch_add_explicit(&g_seen_ctr, 1, memory_order_relaxed) + 1, memory_order_relaxed);
     atomic_fetch_add_explicit(&sp->frames, (uint64_t)frames, memory_order_relaxed);
+
+    float pgl = atomic_load_explicit(&sp->pregain_lin, memory_order_relaxed);
+    if (pgl != 1.0f)   /* per-user pre-gain: static, before the meters and the DSP, also when bypassed */
+        for (int i = 0; i < frames; i++) { float v = (float)pcm[i] * pgl; v = v > 32767.0f ? 32767.0f : v < -32768.0f ? -32768.0f : v; pcm[i] = (int16_t)lrintf(v); }
 
     double sum = 0; float ipk = 0;
     for (int i = 0; i < frames; i++) { float a = (float)pcm[i] * (1.0f / 32768.0f); sum += (double)a * a; float f = fabsf(a); if (f > ipk) ipk = f; }
@@ -396,13 +404,14 @@ void ts6hook_set_override(uint32_t cid, int schid, const ts6hook_override *in) {
         ov_t nv = { 0 };
         nv.cid = cid; nv.schid = schid; nv.present = 1;
         nv.enabled = in->has_enabled ? in->enabled : 1;
+        nv.has_pregain = in->has_pregain; nv.pregain_db = in->pregain_db;
         nv.has_gain = in->has_gain; nv.gain_db = in->gain_db;
         nv.mask = in->param_mask; nv.params = in->params;
         unsigned q = atomic_load_explicit(&g_ov[slot].seq, memory_order_relaxed);
         atomic_store_explicit(&g_ov[slot].seq, q + 1, memory_order_relaxed);
         atomic_thread_fence(memory_order_release);
         g_ov[slot].cid = nv.cid; g_ov[slot].schid = nv.schid; g_ov[slot].present = nv.present;
-        g_ov[slot].enabled = nv.enabled; g_ov[slot].has_gain = nv.has_gain; g_ov[slot].gain_db = nv.gain_db;
+        g_ov[slot].enabled = nv.enabled; g_ov[slot].has_pregain = nv.has_pregain; g_ov[slot].pregain_db = nv.pregain_db; g_ov[slot].has_gain = nv.has_gain; g_ov[slot].gain_db = nv.gain_db;
         g_ov[slot].mask = nv.mask; g_ov[slot].params = nv.params;
         atomic_store_explicit(&g_ov[slot].seq, q + 2, memory_order_release);
     }

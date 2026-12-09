@@ -30,7 +30,7 @@ Needs Node >= 22 and a C compiler (builds `native/libts6mod.so` on first start).
 is the one that guarantees the ceiling on the final mix; if you need both (per-user control and a hard mix ceiling), combine them
 (per-speaker levelling plus a whole-stream limiter) rather than relying on the per-speaker ceiling alone.
 
-Per-user overrides (boost, bypass, custom AGC) only act in `per_speaker` mode with the AGC dropdown on TS6Mods. The hook is installed
+Per-user overrides (pre-gain, boost, bypass, custom AGC) only act in `per_speaker` mode with the AGC dropdown on TS6Mods. The hook is installed
 the first time per-speaker mode is switched on with TS6Mods and stays installed (inactive = pure passthrough).
 
 ## Vanilla rule (decision D7)
@@ -124,7 +124,7 @@ of delay to **all** playback (default 5 ms; 0 = hard limiter, no delay).
 | `POST /config` | JSON with any subset of the keys; clamped to the DSP ranges, applied live, saved; answers with the full config. A `preset` value may contain only letters, digits, `_` and `-` (anything else is ignored) |
 | `GET /meters` | `{active,in_db,gain_reduction_db,leveler_gain_db,in_peak_db,out_peak_db}` (whole mode; peaks are sample peaks since the previous read, measured only while processing) |
 | `GET /speakers` | per-speaker mode: `[{client_id,schid,active,frames,rate,channels,in_db,gain_reduction_db,leveler_gain_db,out_peak_db,override}]`. **`schid` is always 0** (the hook only knows the numeric client id), so the UI matches users by client id alone (ambiguous only with several simultaneous connections that hand out the same id) |
-| `POST /speaker` | `{client_id, schid?, override:{enabled?,gain_db?,params?:{subset, not lookahead_ms}} \| null}`; `gain_db` is applied after the DSP and clamped to the ceiling; `enabled:false` = passthrough (with `gain_db`: plain gain, clamped to full scale); `null` clears. Overrides live per session and clientId; one for a client that is not talking yet applies on its first block |
+| `POST /speaker` | `{client_id, schid?, override:{enabled?,pregain_db?,gain_db?,params?:{subset, not lookahead_ms}} \| null}`; `pregain_db` (clamped -100..+100) is applied to the input before the DSP, also with `enabled:false`; `gain_db` is applied after the DSP and clamped to the ceiling; `enabled:false` = passthrough (with `gain_db`: plain gain, clamped to full scale); `null` clears. Overrides live per session and clientId; one for a client that is not talking yet applies on its first block |
 
 Config keys: `enabled` (bool, default false; the mod drives it, see the vanilla rule), `mode` (`whole`\|`per_speaker`), `preset` (name; the
 mod writes `voice`, `music`, `quiet`, `user_<id>` or `custom`; legacy values such as `balanced` are shown as "custom"), `strength`
@@ -214,6 +214,11 @@ page's per-user list. Both end in `openUser` (`api.modal.show`). Contents:
 - **Volume**: TeamSpeak's own per-user volume (`setClientVolumeModifier`, stock range up to +10 dB; slider -40..+10), applied session-only
   (`persist=false`) so the client's own saved value is untouched; the mod remembers it per UID and restores the original on switch-off.
 - **Mute**: the stock local mute (`requestSetClientsMute`), set only if the user was not already muted, lifted again by Reset / mod off.
+- **Pre-gain** -24..+24 dB (number box typed -100..+100; 0 = untouched): native `pregain_db`, a static gain on the speaker's samples
+  before the meters and the DSP chain, applied even when the speaker's AGC is bypassed, clamped to 16-bit full scale. Order of stages:
+  Pre-gain -> leveler/compressor/limiter -> Boost. Per-speaker mode only, like Boost.
+  Why: the user wanted a static per-user adjustment before the leveler, so the AGC works on an already evened-out signal (very quiet or
+  very loud microphones).
 - **Boost** 0..+24 dB: native `gain_db` after the processing, clamped to the ceiling (the point of the per-speaker hook: it sits before the
   stock volume multiply, so this goes past the stock cap).
 - **AGC for this user**: Global settings / Bypass (`enabled:false`) / Custom: tick the parameters this user gets their own value for
@@ -222,7 +227,7 @@ page's per-user list. Both end in `openUser` (`api.modal.show`). Contents:
   bypass/custom cannot act (not per-speaker mode or not TS6Mods).
 - Reset everything for this user, Done.
 
-**Persistence (UID rule).** Records are stored by **UID** in the mod's storage (`users`: `{uid: {name, vol?, mute?, boost?, agc?, params?}}`;
+**Persistence (UID rule).** Records are stored by **UID** in the mod's storage (`users`: `{uid: {name, vol?, mute?, pregain?, boost?, agc?, params?}}`;
 a record equal to "nothing changed" is removed). Client ids are per session and the native overrides are keyed by client id, so
 `syncPeers` pushes `{client_id -> override}` (and volume/mute) for every user present, on roster events (`api.peers.onChange`: moves,
 connection changes, property updates, 300 ms debounce) and every 3 s as a safety net: that covers connect, join, reconnect and a client

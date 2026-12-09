@@ -33,6 +33,7 @@ enum {
 typedef struct {
     int      clear;        /* override == null: remove the per-speaker override entirely */
     int      has_enabled;  int   enabled;   /* process this speaker at all (default 1) */
+    int      has_pregain;  float pregain_db; /* static gain in dB on the input, before the DSP (also when bypassed) */
     int      has_gain;     float gain_db;   /* extra output gain in dB (boost past the stock limit) */
     uint32_t param_mask;   ts6dsp_params params; /* only the masked fields are valid */
 } ts6hook_override;

@@ -112,12 +112,14 @@
 
   /* ---------------- per-user records (stored per UID) ----------------
    * rec = {name, vol?: dB (stock per-user volume), mute?: bool, boost?: dB (>0, native gain past the stock limit),
+   *        pregain?: dB (!= 0, static gain before any processing),
    *        agc?: 'bypass'|'custom', params?: {key: value}}; absent record = nothing changed for that user. */
   const users = () => modApi.storage.get('users', {});
-  const isDefault = r => !r || (r.vol === undefined && !r.mute && !(r.boost > 0) && !r.agc);
+  const isDefault = r => !r || (r.vol === undefined && !r.mute && !(r.boost > 0) && !r.pregain && !r.agc);
   const nativeOverride = r => {
     const o = {};
     if (r.boost > 0) o.gain_db = r.boost;
+    if (r.pregain) o.pregain_db = r.pregain;
     if (r.agc === 'bypass') o.enabled = false;
     else if (r.agc === 'custom' && r.params && Object.keys(r.params).length) o.params = r.params;
     return Object.keys(o).length ? o : null;
@@ -144,7 +146,7 @@
         if (p.self) continue;
         const key = p.schid + ':' + p.id; seen.add(key);
         const want = p.uid && u[p.uid] && !isDefault(u[p.uid]) ? u[p.uid] : null, cur = applied.get(key);
-        const sig = want ? JSON.stringify([want.vol, want.mute, want.boost, want.agc, want.params]) : '';
+        const sig = want ? JSON.stringify([want.vol, want.mute, want.boost, want.pregain, want.agc, want.params]) : '';
         if (!want && !cur) continue;
         if (cur && cur.sig === sig) continue;
         const a = cur || { sig: '', origVol: undefined, muted: false, ov: '' };
@@ -279,7 +281,7 @@
     /* saved per-user settings */
     const userList = h('div', { class: 'aud-users' }), userEmpty = h('p', { class: 'mods-note' }, 'Nobody here yet. Right-click a user in the channel tree and choose "Audio..." too.');
     let userSig = '';
-    const summary = r => [r.vol !== undefined ? 'volume ' + sign(r.vol) + ' dB' : '', r.mute ? 'muted' : '', r.boost > 0 ? 'boost +' + r.boost.toFixed(1) + ' dB' : '',
+    const summary = r => [r.vol !== undefined ? 'volume ' + sign(r.vol) + ' dB' : '', r.mute ? 'muted' : '', r.pregain ? 'pre-gain ' + sign(r.pregain) + ' dB' : '', r.boost > 0 ? 'boost +' + r.boost.toFixed(1) + ' dB' : '',
       r.agc === 'bypass' ? 'AGC bypassed' : r.agc === 'custom' ? 'custom AGC (' + Object.keys(r.params || {}).length + ')' : ''].filter(Boolean).join(', ') || 'no changes';
     function renderUsers() {   // users with saved settings plus the users in your channel
       const u = users(), here = new Map(); try { api.peers.list().filter(p => !p.self && p.uid).forEach(p => here.set(p.uid, p)); } catch (e) { /* not connected */ }
@@ -303,7 +305,7 @@
     const modeBox = ui.section('Mode', h('div', { class: 'mods-row' }, ...modePills.map(x => x.b.el)), modeHelp);
     const presetBox = ui.section('Presets', presetRow, h('div', { class: 'mods-row' }, modified), presetNote, nameRow, presetActs);
     const groupBoxes = groups;
-    const usersBox = ui.section('Per-user settings', ui.note('Right-click a user in the channel tree and choose "Audio..." to set their volume, mute, boost or own AGC values. Saved by identity.'), userList, userEmpty);
+    const usersBox = ui.section('Per-user settings', ui.note('Right-click a user in the channel tree and choose "Audio..." to set their volume, mute, pre-gain, boost or own AGC values. Saved by identity.'), userList, userEmpty);
     usersBox.classList.add('mods-span'); speakersBox.classList.add('mods-span');
     const agcBoxes = [modeBox, presetBox, ...groupBoxes, wholeMeters, speakersBox, usersBox];   // shown only while the native module answers
     const dimBoxes = [modeBox, presetBox, ...groupBoxes, wholeMeters, speakersBox];                     // dimmed while our processing is off (a Vanilla choice)
@@ -356,7 +358,7 @@
       absent.textContent = S.native === 'unknown' ? 'Checking for the native module...' :
         'Native module not loaded (or the launcher\'s injector is not running). The AGC needs the client to be started with launcher/ts6-mod (see superdoc/features/agc.md). Without it the client is vanilla; the two stock settings (tab Per-user) still work.';
       const ch = choice();
-      agcSel.value = ch; agcHelp.textContent = AGC_HELP[ch] + (ch === 'ts6mods' ? ' Per-user boost, bypass and custom AGC (right-click menu) need per-speaker mode with TS6Mods; per-user volume and mute work with every choice.' : '');
+      agcSel.value = ch; agcHelp.textContent = AGC_HELP[ch] + (ch === 'ts6mods' ? ' Per-user pre-gain, boost, bypass and custom AGC (right-click menu) need per-speaker mode with TS6Mods; per-user volume and mute work with every choice.' : '');
       const sk = S.stock; stockLine.textContent = sk ? 'TeamSpeak playback AGC now: ' + (sk.agc ? 'on' : 'off') + ', experimental ' + (sk.experimental ? 'on' : 'off') + '.' : 'TeamSpeak audio settings are not available yet (not connected?).';
       if (ok) {
         const st = S.status, ps = st && st.per_speaker;
@@ -365,7 +367,7 @@
             (st.streams.length ? ' | delay ' + (st.streams[0].latency_frames ? (st.streams[0].latency_frames * 1000 / st.streams[0].rate).toFixed(1) + ' ms' : 'none') : ' | no playback stream open yet'));
         modePills.forEach(x => x.b.set(c.mode === x.m));
         modeHelp.textContent = c.mode === 'per_speaker'
-          ? 'Each speaker is leveled and limited on its own before the voices are mixed: a loud speaker no longer pushes the others down. Needed for the per-user overrides (boost, bypass, custom AGC). Installs an inline hook the first time you choose it.'
+          ? 'Each speaker is leveled and limited on its own before the voices are mixed: a loud speaker no longer pushes the others down. Needed for the per-user overrides (pre-gain, boost, bypass, custom AGC). Installs an inline hook the first time you choose it.'
           : 'One leveler/compressor/limiter on everything you hear, all speakers and sounds mixed together. Works everywhere, but one loud speaker lowers the others too.';
         if (c.mode === 'per_speaker' && ps && !ps.hook_installed && c.enabled) status.textContent += ' (this client version is not supported by the per-speaker hook; see the AGC doc)';
         dimBoxes.forEach(b => b.classList.toggle('mods-dim', !c.enabled));
@@ -410,12 +412,14 @@
       if (!peer.uid) { body.append(ui.note('This user has no identity yet, so settings could not be saved for them.')); return; }
       const modeNote = h('div', { class: 'mods-note' });
       const goPer = ui.button({ label: 'Switch to per-speaker mode', onClick: () => { api.storage.set('agcMode', 'ts6mods'); applyStock(); patch({ mode: 'per_speaker', enabled: true }, true); } });
-      modeNote.append('Boost, bypass and custom AGC only work in per-speaker mode with the AGC set to TS6Mods. ', goPer);
+      modeNote.append('Pre-gain, boost, bypass and custom AGC only work in per-speaker mode with the AGC set to TS6Mods. ', goPer);
 
       const vol = ui.slider({ label: 'Volume', min: api.peers.range.min, max: api.peers.range.max, step: 0.5, unit: 'dB', value: 0, onInput: x => edit(r => { r.vol = x; }) });
       const volReset = ui.button({ label: 'Reset volume', kind: 'link', onClick: () => { edit(r => { delete r.vol; }); api.peers.getVolume(peer.schid, peer.id).then(v => vol.set(v)).catch(() => {}); } });
       const mute = ui.toggle({ title: 'Mute', sub: 'Silences this user for you (TeamSpeak\'s own local mute).', onChange: v => edit(r => { r.mute = v; }) });
       const boost = ui.slider({ label: 'Boost', min: 0, max: 24, step: 0.5, unit: 'dB', value: 0, onInput: x => edit(r => { if (x > 0) r.boost = x; else delete r.boost; }) });
+      const pregain = ui.slider({ label: 'Pre-gain', min: -24, max: 24, step: 0.5, unit: 'dB', value: 0, inputMin: -100, inputMax: 100, help: 'Fixed volume change for this user before any processing, e.g. to even out a very quiet or very loud microphone before the leveler sees it.', onInput: x => edit(r => { if (x) r.pregain = x; else delete r.pregain; }) });
+      pregain.el.setAttribute('data-key', 'pregain');
       vol.el.setAttribute('data-key', 'vol'); boost.el.setAttribute('data-key', 'boost');
       const pills = [['', 'Global settings'], ['bypass', 'Bypass (no processing)'], ['custom', 'Custom']].map(([v, label]) => ({ v, b: ui.pill({ label, onClick: () => { edit(r => { if (v) r.agc = v; else delete r.agc; if (v === 'custom') r.params = r.params || {}; }); paint(); } }) }));
       pills.forEach(x => x.b.el.setAttribute('data-agc', x.v || 'default'));
@@ -431,15 +435,15 @@
       const resetAll = ui.button({ label: 'Reset everything for this user', kind: 'link', onClick: () => { edit(r => { for (const k of Object.keys(r)) if (k !== 'name') delete r[k]; }); paint(); api.peers.getVolume(peer.schid, peer.id).then(v => vol.set(v)).catch(() => {}); } });
       const done = ui.button({ label: 'Done', onClick: close });
       body.append(h('div', { class: 'aud-pop' }, modeNote,
-        ui.section('Volume', vol.el, h('div', { class: 'mods-row' }, volReset), mute.el, boost.el,
-          ui.note('Volume uses TeamSpeak\'s own range (up to +10 dB). Boost adds more on top, after processing, never louder than the ceiling.')),
+        ui.section('Volume', pregain.el, vol.el, h('div', { class: 'mods-row' }, volReset), mute.el, boost.el,
+          ui.note('Order: Pre-gain, then the processing (leveler, compressor, limiter), then Boost. Volume uses TeamSpeak\'s own range (up to +10 dB). Pre-gain changes the signal before anything else. Boost adds more on top, after processing, never louder than the ceiling.')),
         ui.section('AGC for this user', h('div', { class: 'mods-row' }, ...pills.map(x => x.b.el)), custom),
         ui.section('Live', meters), h('div', { class: 'mods-row' }, resetAll, done)));
 
       function paint() {
         const r = rec(), per = S.cfg && S.cfg.mode === 'per_speaker' && S.cfg.enabled;
         modeNote.hidden = !!per; meters.parentNode.hidden = !per;
-        mute.set(!!r.mute); boost.set(r.boost || 0);
+        mute.set(!!r.mute); boost.set(r.boost || 0); pregain.set(r.pregain || 0);
         pills.forEach(x => x.b.set((r.agc || '') === x.v)); custom.hidden = r.agc !== 'custom';
         rows.forEach(x => { const has = r.params && x.key in r.params; x.cb.checked = !!has; x.s.set(has ? r.params[x.key] : (S.cfg ? S.cfg[x.key] : 0)); });
       }

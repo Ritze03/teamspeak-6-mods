@@ -128,7 +128,7 @@ and play one talker at a time as above.
 - **Routing.** `detour` reads the clientId, finds its slot (`lookup`) or claims one (`claim`: a free
   slot via CAS, else evict the least-recently-seen slot). A claimed slot's pooled DSP is
   `ts6dsp_reset` (allocation-free) and configured from base params + this speaker's override.
-- **Processing.** If the slot is active, `ts6dsp_process_s16` runs in place; then the override's extra
+- **Processing.** If the override has a `pregain_db`, it is multiplied onto the samples first (clamped to int16, also for a bypassed speaker, before the input meter). If the slot is active, `ts6dsp_process_s16` runs in place; then the override's extra
   gain (if any) is applied and re-clamped to the DSP ceiling, so the ceiling guarantee holds even with
   a boost. Then the original is called. **The ceiling is per speaker, before the mix**: simultaneous speakers can sum above it
   (measured: ceiling -6 dB, two talkers at once -> mixed peak -4.9 dBFS; whole-stream mode on the same run: -6.0). Whole-stream mode
@@ -174,11 +174,12 @@ was never read on the native side).
 |---|---|
 | `GET /status` | gains `config_mode` and a `per_speaker` object: `{hook_installed, hook_addr:"0x…", active, speakers, added_latency_ms}`. Existing fields unchanged. |
 | `GET /speakers` | `[{client_id, schid, active, frames, rate, channels, in_db, gain_reduction_db, leveler_gain_db, out_peak_db, override}]` — live per-speaker meters for the UI (one entry per known sender this session). |
-| `POST /speaker` | `{client_id, (schid), override: {enabled?, gain_db?, params?:{…}} \| null}`. Sets or (`null`) clears a per-speaker override. `params` may be any subset of the `ts6dsp` params **except `lookahead_ms`** (per-speaker lookahead is not supported — all speakers share one delay-line length; use the global `lookahead_ms`). Answers `{ok,client_id}`. |
+| `POST /speaker` | `{client_id, (schid), override: {enabled?, pregain_db?, gain_db?, params?:{…}} \| null}`. Sets or (`null`) clears a per-speaker override. `params` may be any subset of the `ts6dsp` params **except `lookahead_ms`** (per-speaker lookahead is not supported — all speakers share one delay-line length; use the global `lookahead_ms`). Answers `{ok,client_id}`. |
 
 Override semantics:
 - `enabled:false` — this speaker is not processed (passed through); with a `gain_db` it is still
   boosted (plain gain, clamped to full scale, no dynamics).
+- `pregain_db` — static input gain in dB (clamped -100..+100) applied before everything else, including the DSP and its input meter; also applied when `enabled:false`.
 - `gain_db` — extra output gain in dB, applied after the DSP and clamped to the ceiling (boost a quiet
   speaker past the stock volume slider while keeping the ceiling).
 - `params` — the given fields replace the base params for this speaker (a bitmask, `TPM_*`); unset
